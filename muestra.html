@@ -12,38 +12,87 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#0f1115" />
-  <script type="module" crossorigin src="./assets/muestra-C45Ix9Tb.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/muestra-BuiXb1tg.css">
+  <link rel="preload" href="./fuentes/anton-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <script type="module" crossorigin src="./assets/muestra-M_pOcti2.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/muestra-BBB1vKhf.css">
 </head>
 <body class="h-dvh overflow-hidden bg-fondo text-texto">
   <main class="relative size-full">
     <canvas id="lienzo" class="absolute inset-0 size-full touch-none" tabindex="0" aria-label="Recorrido 3D del gimnasio"></canvas>
     <div id="puntos" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
 
-    <!-- Pantalla de carga: avanza con lo que de verdad se descarga y se arma; se quita sola en cuanto el gym está dibujado -->
-    <div id="carga" class="absolute inset-0 z-20 grid place-items-center bg-fondo transition-opacity duration-300 motion-reduce:transition-none">
-      <div class="flex w-56 flex-col items-center gap-4 text-center">
-        <p class="text-3xl font-black tracking-wide italic">HGC <span class="text-acento-texto">SYSTEM</span></p>
-        <div class="h-1.5 w-full overflow-hidden rounded-full bg-panel" role="progressbar" aria-label="Avance de la carga" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <div id="carga-barra" class="h-full w-0 rounded-full bg-acento transition-[width] duration-300"></div>
+    <!-- Pantalla de carga, la misma de la landing de HGC: letras que suben, barra olímpica a la que le entran discos
+         (uno por lado cada 25 %), porcentaje gigante y frases del simulador. Avanza con lo que de verdad se descarga y
+         se arma; al terminar la barra "se levanta" y salen dos cortinas (roja y negra) que destapan el gym. -->
+    <div id="carga" class="fixed inset-0 z-30" role="progressbar" aria-label="Cargando el recorrido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div id="carga-negro" class="absolute inset-0 bg-fondo"></div>
+      <div id="carga-rojo" class="absolute inset-0 flex flex-col items-center justify-center overflow-hidden bg-marca px-6 text-sobre-marca">
+        <div class="carga-contenido flex w-full flex-col items-center">
+          <p class="flex items-end gap-3 font-impacto text-[6.5rem] leading-[0.8] sm:text-[9rem]">
+            <span class="flex overflow-hidden pt-2 pb-1">
+              <span class="carga-letra" style="animation-delay: 50ms">H</span><span class="carga-letra" style="animation-delay: 140ms">G</span><span class="carga-letra" style="animation-delay: 230ms">C</span>
+            </span>
+            <span class="carga-system mb-2.5 text-2xl font-extrabold tracking-[0.18em] text-fondo sm:text-3xl">SYSTEM</span>
+          </p>
+          <!-- Barra olímpica: discos · collarín · barra que se llena · collarín · discos -->
+          <div class="carga-olimpica mt-10 flex w-[min(460px,100%)] items-center">
+            <span class="flex items-center gap-[3px]">
+              <span class="carga-disco" data-disco="4" style="height: 32px"></span><span class="carga-disco" data-disco="3" style="height: 40px"></span><span class="carga-disco" data-disco="2" style="height: 48px"></span><span class="carga-disco" data-disco="1" style="height: 58px"></span>
+            </span>
+            <span class="mx-[3px] h-5 w-2 rounded-[2px] bg-sobre-marca/80"></span>
+            <span class="relative h-[6px] flex-1 overflow-hidden rounded-full bg-sobre-marca/25">
+              <span id="carga-barra" class="absolute inset-0 origin-left rounded-full bg-sobre-marca" style="transform: scaleX(0)"></span>
+            </span>
+            <span class="mx-[3px] h-5 w-2 rounded-[2px] bg-sobre-marca/80"></span>
+            <span class="flex items-center gap-[3px]">
+              <span class="carga-disco" data-disco="1" style="height: 58px"></span><span class="carga-disco" data-disco="2" style="height: 48px"></span><span class="carga-disco" data-disco="3" style="height: 40px"></span><span class="carga-disco" data-disco="4" style="height: 32px"></span>
+            </span>
+          </div>
+          <p class="mt-6 h-5 overflow-hidden text-xs font-bold tracking-[0.18em] uppercase" aria-live="polite">
+            <span id="carga-texto" class="block">Abriendo las puertas…</span>
+          </p>
         </div>
-        <p class="text-xs text-suave" aria-live="polite"><span id="carga-texto">Descargando el recorrido…</span> <span id="carga-numero" class="tabular-nums">0 %</span></p>
+        <p class="carga-pct pointer-events-none absolute right-4 bottom-0 flex items-start font-impacto leading-[0.8] text-sobre-marca/90 tabular-nums sm:right-10" aria-hidden="true">
+          <span id="carga-numero" class="text-[34vw] sm:text-[13rem]">0</span><span class="mt-3 text-[9vw] sm:text-[3.5rem]">%</span>
+        </p>
       </div>
     </div>
     <script>
       // Avance real de la carga. Mientras baja el programa (antes de que corra) cada archivo que llega suma
       // un poco, hasta 20 %; luego el programa avisa cada etapa: armar el gym, murales y fotos, primer dibujo.
-      // Nunca retrocede.
+      // Nunca retrocede. Lo que se ve se acerca suave a lo real, y la frase depende del porcentaje.
       window.__carga = (() => {
-        let actual = 0
-        const poner = (porcentaje, texto) => {
-          const barra = document.getElementById('carga-barra')
-          if (!barra || porcentaje < actual) return
-          actual = Math.min(100, Math.round(porcentaje))
-          barra.style.width = actual + '%'
-          barra.parentElement.setAttribute('aria-valuenow', actual)
-          document.getElementById('carga-numero').textContent = actual + ' %'
-          if (texto) document.getElementById('carga-texto').textContent = texto
+        const FRASES = [[0, 'Abriendo las puertas…'], [15, 'Creando tu espacio…'], [35, 'Acomodando los equipos…'], [55, 'Cargando discos…'], [75, 'Pintando los murales…'], [92, 'Encendiendo las luces…'], [100, '¡A entrenar!']]
+        let meta = 0
+        let visto = 0
+        let frase = ''
+        let discos = 0
+        const pintar = () => {
+          const carga = document.getElementById('carga')
+          if (!carga) return
+          visto += (meta - visto) * 0.15
+          if (meta - visto < 0.5) visto = meta
+          document.getElementById('carga-barra').style.transform = 'scaleX(' + visto / 100 + ')'
+          document.getElementById('carga-numero').textContent = Math.round(visto)
+          carga.setAttribute('aria-valuenow', Math.round(visto))
+          const f = FRASES.filter(([desde]) => visto >= desde).at(-1)[1]
+          if (f !== frase) {
+            frase = f
+            const t = document.getElementById('carga-texto')
+            t.textContent = f
+            t.classList.remove('carga-entra')
+            void t.offsetWidth // reinicia la animación de entrada
+            t.classList.add('carga-entra')
+          }
+          while (discos < Math.min(4, Math.floor(visto / 25))) {
+            discos += 1
+            for (const d of document.querySelectorAll('[data-disco="' + discos + '"]')) d.classList.add('puesto')
+          }
+          requestAnimationFrame(pintar)
+        }
+        requestAnimationFrame(pintar)
+        const poner = (porcentaje) => {
+          meta = Math.max(meta, Math.min(100, porcentaje))
         }
         let archivos = 0
         if ('PerformanceObserver' in window) {
@@ -71,6 +120,12 @@
 
     <!-- En pantalla completa los menús se esconden; este botón los regresa -->
     <button id="menus" class="btn seguro-arriba absolute right-[max(0.5rem,env(safe-area-inset-right))] rounded-full bg-panel/80 px-4 backdrop-blur" hidden>Menús</button>
+
+    <button id="girar" class="absolute inset-0 z-20 flex cursor-pointer flex-col items-center justify-center gap-3 bg-fondo/85 px-6 text-center backdrop-blur" hidden>
+      <svg class="size-16 text-acento-texto motion-safe:animate-[girar_2s_ease-in-out_infinite]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>
+      <span class="text-lg font-bold">Gira tu celular</span>
+      <span class="text-sm text-suave">Se ve mejor de lado. Toca para seguir así.</span>
+    </button>
 
     <p id="ayuda" class="pointer-events-none absolute inset-x-4 top-1/2 mx-auto w-fit -translate-y-1/2 rounded-full bg-panel/85 px-3 py-1 text-center text-xs text-suave">
       Arrastra para mirar. Toca el piso para caminar.
