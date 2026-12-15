@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es" class="hgc">
+<head>
+  <meta name="robots" content="noindex, nofollow" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>HGC SYSTEM · Recorrido</title>
+  <link rel="icon" href="data:," />
+  <!-- Agregado a la pantalla de inicio, el recorrido abre sin barras del navegador -->
+  <link rel="manifest" href="./recorrido.webmanifest" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0f1115" />
+  <script type="module" crossorigin src="./assets/muestra-BEfS_HMZ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/muestra-C4iv6662.css">
+</head>
+<body class="h-dvh overflow-hidden bg-fondo text-texto">
+  <main class="relative size-full">
+    <canvas id="lienzo" class="absolute inset-0 size-full touch-none" tabindex="0" aria-label="Recorrido 3D del gimnasio"></canvas>
+    <div id="puntos" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
+
+    <!-- Pantalla de carga: avanza con lo que de verdad se descarga y se arma; se quita sola en cuanto el gym está dibujado -->
+    <div id="carga" class="absolute inset-0 z-20 grid place-items-center bg-fondo transition-opacity duration-300 motion-reduce:transition-none">
+      <div class="flex w-56 flex-col items-center gap-4 text-center">
+        <p class="text-3xl font-black tracking-wide italic">HGC <span class="text-acento">SYSTEM</span></p>
+        <div class="h-1.5 w-full overflow-hidden rounded-full bg-panel" role="progressbar" aria-label="Avance de la carga" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="carga-barra" class="h-full w-0 rounded-full bg-acento transition-[width] duration-300"></div>
+        </div>
+        <p class="text-xs text-suave" aria-live="polite"><span id="carga-texto">Descargando el recorrido…</span> <span id="carga-numero" class="tabular-nums">0 %</span></p>
+      </div>
+    </div>
+    <script>
+      // Avance real de la carga. Mientras baja el programa (antes de que corra) cada archivo que llega suma
+      // un poco, hasta 20 %; luego el programa avisa cada etapa: armar el gym, murales y fotos, primer dibujo.
+      // Nunca retrocede.
+      window.__carga = (() => {
+        let actual = 0
+        const poner = (porcentaje, texto) => {
+          const barra = document.getElementById('carga-barra')
+          if (!barra || porcentaje < actual) return
+          actual = Math.min(100, Math.round(porcentaje))
+          barra.style.width = actual + '%'
+          barra.parentElement.setAttribute('aria-valuenow', actual)
+          document.getElementById('carga-numero').textContent = actual + ' %'
+          if (texto) document.getElementById('carga-texto').textContent = texto
+        }
+        let archivos = 0
+        if ('PerformanceObserver' in window) {
+          new PerformanceObserver((lista) => {
+            archivos += lista.getEntries().length
+            poner(20 * (1 - Math.exp(-archivos / 12)))
+          }).observe({ type: 'resource', buffered: true })
+        }
+        return poner
+      })()
+    </script>
+
+    <div id="arriba" class="seguro-arriba seguro-lados pointer-events-none absolute mx-auto flex max-w-2xl flex-col gap-2">
+      <header class="pointer-events-auto flex items-center gap-2 rounded-full border border-borde bg-panel/90 py-1.5 pr-1.5 pl-4 backdrop-blur">
+        <h1 class="min-w-0 flex-1 truncate text-sm font-black tracking-wide italic">HGC SYSTEM <span class="font-normal text-suave not-italic">· recorrido <span id="version"></span></span></h1>
+        <a id="editar" class="btn rounded-full px-4" href="./index.html">Editar plano</a>
+      </header>
+      <!-- Acciones: pantalla completa, gente y color de luces -->
+      <nav id="acciones" class="fila pointer-events-auto -mx-0.5 px-0.5" aria-label="Acciones">
+      </nav>
+    </div>
+
+    <!-- Minimapa: dónde estás y hacia dónde miras; tocarlo camina hasta ahí -->
+    <canvas id="minimapa" class="absolute top-[calc(max(0.5rem,env(safe-area-inset-top))+6.25rem)] right-[max(0.5rem,env(safe-area-inset-right))] w-[4.75rem] cursor-pointer rounded-xl border border-borde bg-panel/80 shadow-lg backdrop-blur md:w-28 landscape:max-lg:w-16" aria-label="Minimapa: toca un lugar para caminar hasta ahí"></canvas>
+
+    <!-- En pantalla completa los menús se esconden; este botón los regresa -->
+    <button id="menus" class="btn seguro-arriba absolute right-[max(0.5rem,env(safe-area-inset-right))] rounded-full bg-panel/80 px-4 backdrop-blur" hidden>Menús</button>
+
+    <p id="ayuda" class="pointer-events-none absolute inset-x-4 top-1/2 mx-auto w-fit -translate-y-1/2 rounded-full bg-panel/85 px-3 py-1 text-center text-xs text-suave">
+      Arrastra para mirar. Toca el piso para caminar.
+    </p>
+
+    <div id="abajo" class="seguro-abajo seguro-lados pointer-events-none absolute mx-auto flex max-w-2xl flex-col gap-2">
+      <section id="detalle" class="pointer-events-auto max-h-[38dvh] overflow-y-auto rounded-2xl border border-borde bg-panel/95 p-4 landscape:max-lg:p-3" hidden>
+        <div class="flex items-start gap-3">
+          <div class="min-w-0 flex-1">
+            <p id="detalle-zona" class="text-xs font-bold tracking-widest text-suave uppercase"></p>
+            <h2 id="detalle-nombre" class="text-lg font-black break-words uppercase italic text-balance sm:text-xl"></h2>
+          </div>
+          <button class="btn rounded-full" id="cerrar" aria-label="Cerrar">✕</button>
+        </div>
+        <p id="detalle-texto" class="mt-1 text-sm break-words text-suave"></p>
+      </section>
+
+      <div class="pointer-events-auto flex flex-col gap-1.5 rounded-2xl border border-borde bg-panel/90 p-1.5 backdrop-blur">
+        <!-- Filtro por zona: cambia los equipos de abajo y los puntos HGC -->
+        <fieldset id="filtros" class="fila min-w-0"><legend class="sr-only">Zonas del gym</legend></fieldset>
+        <nav id="zonas" class="fila" aria-label="Equipos"></nav>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

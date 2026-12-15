@@ -1,0 +1,10 @@
+{
+  "name": "HGC SYSTEM · Recorrido",
+  "short_name": "HGC Recorrido",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0f1115",
+  "theme_color": "#0f1115"
+}
